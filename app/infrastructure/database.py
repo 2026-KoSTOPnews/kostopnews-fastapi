@@ -13,7 +13,7 @@ def create_db_engine():
     return create_engine(
         settings.DATABASE_URL,
         pool_size=2,
-        max_overflow=0,
+        max_overflow=2,
         pool_pre_ping=True,
         pool_recycle=1800,
     )

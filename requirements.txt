@@ -20,3 +20,5 @@ openai
 python-dotenv
 
 apscheduler
+
+httpx

@@ -76,22 +76,30 @@ async def run_cache_scheduler():
     logger.info("Cache scheduler started")
 
     while True:
-        next_run, cache_prefix = get_next_cache_schedule()
-        now = datetime.now(KST)
+        try:
+            next_run, cache_prefix = get_next_cache_schedule()
+            now = datetime.now(KST)
 
-        wait_seconds = (next_run - now).total_seconds()
+            wait_seconds = (next_run - now).total_seconds()
 
-        logger.info(
-            "Next cache invalidation: %s (%s)",
-            next_run,
-            cache_prefix,
-        )
+            logger.info(
+                "Next cache invalidation: %s (%s)",
+                next_run,
+                cache_prefix,
+            )
 
-        await asyncio.sleep(wait_seconds)
+            await asyncio.sleep(wait_seconds)
 
-        cache.invalidate(cache_prefix)
+            cache.invalidate(cache_prefix)
 
-        logger.info(
-            "Cache invalidated: %s",
-            cache_prefix,
-        )
+            logger.info(
+                "Cache invalidated: %s",
+                cache_prefix,
+            )
+
+        except asyncio.CancelledError:
+            logger.info("Cache scheduler stopped")
+            raise
+        except Exception:
+            logger.exception("Cache scheduler error")
+            await asyncio.sleep(60)

@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
 
+    # Korea Investment & Securities
+    KIS_APP_KEY: str
+    KIS_APP_SECRET: str
+    KIS_BASE_URL: str = "https://openapi.koreainvestment.com:9443"
+
+    # Airflow API Authentication
+    AIRFLOW_API_KEY: str
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(

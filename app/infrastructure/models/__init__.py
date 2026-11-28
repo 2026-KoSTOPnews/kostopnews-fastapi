@@ -6,3 +6,4 @@ from app.infrastructure.models.news_mention import NewsMention
 from app.infrastructure.models.news_keyword_aggregate import NewsKeywordAggregate
 from app.infrastructure.models.news_sentiment_aggregate import NewsSentimentAggregate
 from app.infrastructure.models.news_word_aggregate import NewsWordAggregate
+from app.infrastructure.models.daily_insight import CompanyDailyInsight

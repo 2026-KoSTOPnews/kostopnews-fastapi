@@ -37,5 +37,5 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
 
-        llm_client.close()
+        await llm_client.close()
         engine.dispose()
