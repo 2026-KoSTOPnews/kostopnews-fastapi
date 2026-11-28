@@ -2,30 +2,7 @@
 
 기업별 뉴스 및 AI 분석 결과를 제공하는 REST API 서버입니다.
 
-FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드 분석 데이터를 조회하고, AI를 활용한 뉴스 분석 기능을 제공합니다.
-
----
-
-## 🏗️ Architecture
-
-- **FastAPI**: API 엔드포인트 및 비즈니스 로직 처리
-- **PostgreSQL (Supabase)**: 뉴스 원본 및 AI 분석 결과 저장
-- **Upstage Solar**: 뉴스 감성 및 키워드 분석
-- **Streamlit**: API를 활용한 분석 결과 시각화
-
-<br/>
-
-#### 1차 Architecture - AWS 기반 서비스 구축
-<div align="center">
-  <img src="https://github.com/2026-KoSTOPnews/.github/blob/main/profile/assets/architecture.png" alt="KoSTOPnews Architecture" width="700">
-</div>
-
-<br/>
-
-#### 2차 Architecture - 배포 환경 개선 및 비용 최적화
-<div align="center">
-  <img src="https://github.com/2026-KoSTOPnews/.github/blob/main/profile/assets/architecture2.png" alt="KoSTOPnews Architecture2" width="700">
-</div>
+FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드 분석 데이터를 조회하고, 일별 주가 데이터와 기존 뉴스 분석 결과를 활용한 AI 기반 기업별 종합 분석 기능을 제공합니다.
 
 ---
 
@@ -44,6 +21,7 @@ FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드
 | Containerization | Docker, Docker Compose |
 | CI | GitHub Actions |
 | Deployment | Render |
+| Stock Data API | KIS Open API |
 
 ---
 
@@ -64,10 +42,12 @@ FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드
 - Batch API를 통한 다수 뉴스 데이터 일괄 분석
 - 비동기 방식의 분석 요청 처리
 
-### 4. 📊 Analysis Results
-- 기업별 일간 감성 분석 결과 조회
-- 기업별 주요 키워드 조회
-- KST 기준 날짜 처리
+### 4. 📊 Daily Integrated Analysis
+- 기업별 일간 뉴스 및 주가 데이터 종합 분석
+- KIS Open API를 활용한 국내 주식 시세 데이터 수집
+- 뉴스 발행 시점에 따른 장전·장중·장후 구분
+- 뉴스 감성과 주가 변동 간의 연관성 분석
+- LLM 기반 자연어 분석 결과 생성
 
 ### 5. ☁️ Word Cloud
 - 기업별 주요 키워드 데이터 제공
@@ -98,7 +78,8 @@ kostopnews-fastapi/
 │   │   ├── cache_scheduler.py # 예약 스케줄 기반 캐시 무효화
 │   │   ├── config.py          # 환경 설정
 │   │   ├── date.py            # KST 날짜 처리
-│   │   └── lifespan.py        # 애플리케이션 생명주기 관리
+│   ├── lifespan.py            # 애플리케이션 생명주기 관리
+│   └── security.py            # Airflow API Key 검증
 │   ├── infrastructure/
 │   │   ├── database.py        # DB 연결 및 세션 관리
 │   │   ├── database_init.py   # 데이터베이스 초기화
@@ -139,6 +120,7 @@ kostopnews-fastapi/
 | GET | `/api/companies/{company_id}/word-cloud` | 워드 클라우드 데이터 조회 |
 | POST | `/sentiment/batch` | 뉴스 감성 분석 일괄 처리 |
 | POST | `/keywords/batch` | 뉴스 키워드 추출 일괄 처리 |
+| POST | `/insight/{company_id}` | 기업별 날짜 기준 뉴스·주가 종합 분석 실행 |
 | GET | `/health/db` | 데이터베이스 연결 상태 확인 |
 
 ### News API Parameters
@@ -161,6 +143,20 @@ kostopnews-fastapi/
 | period_type | daily | 집계 기간 (daily / weekly / monthly) |
 | text_type | title | 분석 대상 (title / content) |
 | limit | 100 | 반환할 키워드 개수 (1~500) |
+
+### Daily Insight API
+
+`POST /insight/{company_id}`
+
+| Parameter | Type | Description |
+|---|---|---|
+| company_id | Path | 분석 대상 기업 ID |
+| target_date | Query | 분석 대상 날짜 (YYYY-MM-DD) |
+
+- Airflow에서 API Key 인증 후 호출
+- 지정한 날짜의 뉴스 및 주가 데이터 조회
+- LLM을 활용한 종합 분석 결과 생성
+- 동일 기업 및 날짜로 재실행하면 기존 결과 갱신
 
 ---
 

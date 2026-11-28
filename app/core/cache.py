@@ -78,4 +78,4 @@ class TTLCache:
                 len(keys),
             )
 
-cache = TTLCache(max_entries=100)
+cache = TTLCache(max_entries=150)
