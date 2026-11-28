@@ -63,6 +63,9 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg2://test_user:test_password@localhost:5432/kostopnews_test
       UPSTAGE_API_KEY: test-key
       SOLAR_MODEL: solar-pro4
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+      AIRFLOW_API_KEY: ${{ secrets.AIRFLOW_API_KEY }}
 
     steps:
       - name: Checkout
