@@ -2,8 +2,6 @@
 
 기업별 뉴스 및 AI 분석 결과를 제공하는 REST API 서버입니다.
 
-FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드 분석 데이터를 조회하고, 일별 주가 데이터와 기존 뉴스 분석 결과를 활용한 AI 기반 기업별 종합 분석 기능을 제공합니다.
-
 ---
 
 ## 🛠️ Tech Stack
@@ -49,19 +47,26 @@ FastAPI와 PostgreSQL을 기반으로 기업별 뉴스, 감성 분석, 키워드
 - 뉴스 감성과 주가 변동 간의 연관성 분석
 - LLM 기반 자연어 분석 결과 생성
 
-### 5. ☁️ Word Cloud
+### 5. 📈 Stock & Sentiment Graph Analysis
+- 기업별 주가 및 뉴스 감성 데이터 기반 그래프 분석
+- 거래일 기준 뉴스 감성 데이터 보정 및 집계
+- 주말 및 휴장일에 발생한 뉴스 감성 점수 반영
+- 감성 점수와 이후 주가 등락률 간의 시차 분석 (D+1, D+2, D+3)
+- 3거래일 이동평균 감성 점수 계산
+- 주가와 뉴스 감성 추이 비교 분석
+
+### 6. ☁️ Word Cloud
 - 기업별 주요 키워드 데이터 제공
 - 일간·주간·월간 단위 키워드 집계
 - 뉴스 제목 및 본문 기준 키워드 데이터 제공
 
-### 6. ⚡ Performance Optimization
+### 7. ⚡ Performance Optimization
 - TTL 기반 인메모리 캐싱
 - 데이터 특성에 따른 캐시 유효시간 차등 적용
 - KST 기준 예약 스케줄에 따른 캐시 자동 무효화
 - 데이터 갱신 시점을 고려한 캐시 관리
 - SQLAlchemy Connection Pool 설정
 - FastAPI Lifespan을 통한 DB 및 LLM 클라이언트 관리
-- 데이터베이스 Health Check 제공
 
 ---
 
@@ -87,6 +92,7 @@ kostopnews-fastapi/
 │   │   └── models/            # SQLAlchemy ORM 모델
 │   ├── router/                # API 라우터
 │   ├── schema/                # Pydantic 요청 및 응답 스키마
+│   ├── repository/            # 데이터베이스 데이터 접근 및 조회
 │   └── service/               # 비즈니스 로직
 ├── sql/                       # SQL 스크립트
 ├── tests/                     # 테스트 코드
@@ -121,6 +127,7 @@ kostopnews-fastapi/
 | POST | `/sentiment/batch` | 뉴스 감성 분석 일괄 처리 |
 | POST | `/keywords/batch` | 뉴스 키워드 추출 일괄 처리 |
 | POST | `/insight/{company_id}` | 기업별 날짜 기준 뉴스·주가 종합 분석 실행 |
+| GET | `/api/companies/{company_id}/graph` | 기업별 주가 및 감성 분석 그래프 데이터 조회 |
 | GET | `/health/db` | 데이터베이스 연결 상태 확인 |
 
 ### News API Parameters
@@ -158,6 +165,20 @@ kostopnews-fastapi/
 - LLM을 활용한 종합 분석 결과 생성
 - 동일 기업 및 날짜로 재실행하면 기존 결과 갱신
 
+### Graph API Parameters
+
+`GET /api/companies/{company_id}/graph`
+
+| Parameter | Type | Description |
+|---|---|---|
+| start_date | Query | 조회 시작일 (YYYY-MM-DD) |
+| end_date | Query | 조회 종료일 (YYYY-MM-DD) |
+
+**Response Data**
+- `price_sentiment`: 날짜별 주가 및 감성 점수
+- `lagged_returns`: 감성 점수와 D+1, D+2, D+3 등락률
+- `moving_average`: 3거래일 이동평균 감성 점수
+
 ---
 
 ## ⚡ Cache Strategy
@@ -173,6 +194,7 @@ TTL 기반 인메모리 캐싱을 적용하여 반복적인 데이터베이스 �
 | Keywords | 어제 날짜 데이터 | 1시간 |
 | News | 오늘 및 어제 데이터 | 10분 |
 | Word Cloud | 어제 날짜 데이터 | 1시간 |
+| Graph	| 기업 및 조회 기간별 그래프 데이터 |	10분 |
 
 ### Cache Invalidation Scheduler
 
