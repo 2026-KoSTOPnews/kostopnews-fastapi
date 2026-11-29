@@ -5,40 +5,27 @@ import json
 import logging
 from datetime import date
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.infrastructure.llm.llm_client import call_llm, llm_semaphore
 from app.infrastructure.llm.prompts import sentiment_prompt
-from app.infrastructure.models.news_sentiment_aggregate import NewsSentimentAggregate
+from app.repository.sentiment_repository import SentimentRepository
 from app.schema.sentiment import SentimentResponse, SentimentRequest
 
 logger = logging.getLogger(__name__)
 
 def get_company_sentiment(db: Session, company_id: int, target_date: date) -> dict:
-    def get_aggregates(period_type: str, limit: int):
-        result = db.execute(
-            select(NewsSentimentAggregate)
-            .where(
-                NewsSentimentAggregate.company_id == company_id,
-                NewsSentimentAggregate.period_type == period_type,
-                NewsSentimentAggregate.period_start <= target_date,
-            )
-            .order_by(
-                NewsSentimentAggregate.period_start.desc()
-            )
-            .limit(limit)
-        )
-
-        rows = list(result.scalars().all())
-
-        return list(reversed(rows))
-
     return {
-        "daily": get_aggregates("DAILY", 30),
-        "weekly": get_aggregates("WEEKLY", 12),
-        "monthly": get_aggregates("MONTHLY", 12),
+        "daily": SentimentRepository.get_company_sentiment_aggregates(
+            db, company_id, "DAILY", target_date, 30
+        ),
+        "weekly": SentimentRepository.get_company_sentiment_aggregates(
+            db, company_id, "WEEKLY", target_date, 12
+        ),
+        "monthly": SentimentRepository.get_company_sentiment_aggregates(
+            db, company_id, "MONTHLY", target_date, 12
+        ),
     }
 
 async def analyze_sentiment_batch_service(reqs: list[SentimentRequest], request: Request) -> list[SentimentResponse]:

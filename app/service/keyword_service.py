@@ -7,13 +7,12 @@ import asyncio
 import json
 import logging
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.infrastructure.llm.llm_client import call_llm, llm_semaphore
 from app.infrastructure.llm.prompts import keyword_prompt
-from app.infrastructure.models.news_keyword_aggregate import NewsKeywordAggregate
+from app.repository.keyword_repository import KeywordRepository
 from app.schema.keyword import KeywordsRequest, KeywordsResponse
 
 logger = logging.getLogger(__name__)
@@ -43,19 +42,9 @@ def get_company_keywords(db: Session, company_id: int, target_date: date) -> dic
             previous_period_start = period_start - relativedelta(months=1)
 
         # 현재 기간 조회
-        current_result = db.execute(
-            select(NewsKeywordAggregate)
-            .where(
-                NewsKeywordAggregate.company_id == company_id,
-                NewsKeywordAggregate.period_type == period_type,
-                NewsKeywordAggregate.period_start == period_start,
-            )
-            .order_by(
-                NewsKeywordAggregate.count.desc(),
-            )
+        current_rows = KeywordRepository.get_keyword_aggregates(
+            db, company_id, period_type, period_start
         )
-
-        current_rows = list(current_result.scalars().all())
 
         if not current_rows:
             return {
@@ -65,16 +54,9 @@ def get_company_keywords(db: Session, company_id: int, target_date: date) -> dic
             }
 
         # 이전 기간 조회
-        previous_result = db.execute(
-            select(NewsKeywordAggregate)
-            .where(
-                NewsKeywordAggregate.company_id == company_id,
-                NewsKeywordAggregate.period_type == period_type,
-                NewsKeywordAggregate.period_start == previous_period_start,
-            )
+        previous_rows = KeywordRepository.get_keyword_aggregates(
+            db, company_id, period_type, previous_period_start
         )
-
-        previous_rows = list(previous_result.scalars().all())
 
         previous_counts = {
             row.keyword: row.count

@@ -1,12 +1,7 @@
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.infrastructure.models.company import Company
+from app.repository.company_repository import CompanyRepository
 
 def get_companies(db: Session) -> list[Company]:
-    result = db.execute(
-        select(Company)
-        .order_by(Company.id)
-    )
-
-    return list(result.scalars().all())
+    return CompanyRepository.get_companies(db)
