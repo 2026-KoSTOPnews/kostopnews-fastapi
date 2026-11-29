@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.router import (
     company_router,
-    news_router,
+    main_router,
     analysis_router,
     word_cloud_router,
 )

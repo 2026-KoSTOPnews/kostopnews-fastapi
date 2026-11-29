@@ -62,6 +62,7 @@ class TTLCache:
 
     def invalidate(self, prefix: str):
         """특정 데이터 유형의 캐시만 초기화한다."""
+
         with self._lock:
             keys = [
                 key
