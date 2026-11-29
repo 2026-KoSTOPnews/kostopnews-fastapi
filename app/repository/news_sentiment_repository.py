@@ -56,3 +56,29 @@ class NewsSentimentRepository:
         )
 
         return result.scalar_one_or_none()
+
+    @staticmethod
+    def get_daily_sentiments_by_period(
+            db: Session,
+            company_id: int,
+            start_date: date,
+            end_date: date,
+    ) -> list[NewsSentimentAggregate]:
+        start_datetime = datetime.combine(start_date, time.min)
+        end_datetime = datetime.combine(
+            end_date + timedelta(days=1),
+            time.min,
+        )
+
+        result = db.execute(
+            select(NewsSentimentAggregate)
+            .where(
+                NewsSentimentAggregate.company_id == company_id,
+                NewsSentimentAggregate.period_type == "DAILY",
+                NewsSentimentAggregate.period_start >= start_datetime,
+                NewsSentimentAggregate.period_start < end_datetime,
+            )
+            .order_by(NewsSentimentAggregate.period_start.asc())
+        )
+
+        return result.scalars().all()
