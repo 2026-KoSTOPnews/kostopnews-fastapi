@@ -1,4 +1,3 @@
-from datetime import date
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -21,7 +20,7 @@ def override_get_db():
 app = FastAPI()
 
 app.include_router(company_router.router)
-app.include_router(news_router.router)
+app.include_router(main_router.router)
 app.include_router(analysis_router.router)
 app.include_router(word_cloud_router.router)
 
