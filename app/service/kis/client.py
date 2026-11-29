@@ -1,6 +1,6 @@
 import httpx
 
-from app.core.config import settings  # 실제 Settings 파일 위치에 맞게 수정
+from app.core.config import settings
 from app.service.kis.auth import get_access_token
 
 def kis_request(

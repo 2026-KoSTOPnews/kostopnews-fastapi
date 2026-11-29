@@ -1,15 +1,13 @@
 from datetime import date, timedelta, datetime, time
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import settings
 
-from app.infrastructure.models.daily_insight import CompanyDailyInsight
 from app.infrastructure.llm.llm_client import generate_daily_analysis
-from app.infrastructure.models.company import Company
+from app.repository.company_repository import CompanyRepository
+from app.repository.daily_insight_repository import DailyInsightRepository
 from app.service.kis.stock import get_daily_stock_prices
 from app.service.news_service import get_daily_sentiment_for_analysis, get_news_for_daily_analysis
 
@@ -70,9 +68,7 @@ def get_daily_analysis_data(
     company_id: int,
     target_date: date,
 ) -> dict:
-    company = db.execute(
-        select(Company).where(Company.id == company_id)
-    ).scalar_one_or_none()
+    company = CompanyRepository.get_company_by_id(db, company_id)
 
     if company is None:
         raise ValueError(f"기업을 찾을 수 없습니다. company_id={company_id}")
@@ -281,21 +277,10 @@ def save_daily_analysis(
     analysis: str,
     model_version: str,
 ) -> None:
-    stmt = insert(CompanyDailyInsight).values(
+    DailyInsightRepository.save_daily_analysis(
+        db=db,
         company_id=company_id,
-        analysis_date=target_date,
-        integrated_analysis=analysis,
+        target_date=target_date,
+        analysis=analysis,
         model_version=model_version,
     )
-
-    stmt = stmt.on_conflict_do_update(
-        constraint="uq_company_daily_insights",
-        set_={
-            "integrated_analysis": stmt.excluded.integrated_analysis,
-            "model_version": stmt.excluded.model_version,
-            "updated_at": datetime.now(KST),
-        },
-    )
-
-    db.execute(stmt)
-    db.commit()

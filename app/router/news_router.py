@@ -1,20 +1,46 @@
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache
 from app.core.date import get_today_kst
 
 from app.infrastructure.database import get_db
+from app.schema.daily_insight import CompanyDailyInsightResponse
 from app.schema.keyword import CompanyKeywordResponse
 from app.schema.news import NewsPageResponse
 from app.schema.sentiment import CompanySentimentResponse
+from app.service.daily_insight_service import get_company_daily_insight
 from app.service.keyword_service import get_company_keywords
 from app.service.news_service import get_news_by_date
 from app.service.sentiment_service import get_company_sentiment
 
-router = APIRouter(prefix="/api/companies", tags=["News"])
+router = APIRouter(prefix="/api/companies", tags=["Main"])
+
+@router.get("/{company_id}/daily-insights", response_model=CompanyDailyInsightResponse)
+def read_company_daily_insight(
+    company_id: int,
+    target_date: date = Query(default_factory=get_today_kst),
+    db: Session = Depends(get_db),
+):
+    yesterday = get_today_kst() - timedelta(days=1)
+    cache_key = ("daily_insights", company_id, target_date)
+
+    if target_date == yesterday:
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+    result = get_company_daily_insight(db, company_id, target_date)
+
+    if result is None:
+        raise HTTPException(status_code=404, detail="분석 결과를 찾을 수 없습니다.")
+
+    if target_date == yesterday:
+        cache.set(cache_key, result, ttl=3600)
+
+    return result
 
 @router.get("/{company_id}/sentiment", response_model=CompanySentimentResponse)
 def read_company_sentiment(
