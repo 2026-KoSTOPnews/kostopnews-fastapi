@@ -1,3 +1,5 @@
+from datetime import date
+
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -5,12 +7,105 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import settings
-from app.service.keyword_service import extract_keywords_service, extract_keywords_batch_service
+from app.service.keyword_service import extract_keywords_service, extract_keywords_batch_service, get_company_keywords
+
+
+def test_get_company_keywords_returns_all_candidates_with_zero_counts():
+    """DB에 없는 후보 키워드도 0으로 반환한다."""
+
+    candidate_keywords = ["NAND", "AI", "DRAM", "가전", "갤럭시"]
+
+    current_rows = [
+        SimpleNamespace(keyword="AI", count=5),
+    ]
+
+    previous_rows = [
+        SimpleNamespace(keyword="AI", count=2),
+        SimpleNamespace(keyword="NAND", count=3),
+    ]
+
+    with (
+        patch(
+            "app.service.keyword_service.COMPANY_KEYWORDS",
+            {1: candidate_keywords},
+        ),
+        patch(
+            "app.service.keyword_service.KeywordRepository.get_keyword_aggregates",
+            side_effect=[
+                current_rows,   # DAILY 현재
+                previous_rows,  # DAILY 이전
+                [],             # WEEKLY 현재
+                [],             # WEEKLY 이전
+                [],             # MONTHLY 현재
+                [],             # MONTHLY 이전
+            ],
+        ),
+    ):
+        result = get_company_keywords(
+            db=SimpleNamespace(),
+            company_id=1,
+            target_date=date(2026, 12, 23),
+        )
+
+    daily_keywords = result["daily"]["keywords"]
+
+    assert len(daily_keywords) == len(candidate_keywords)
+
+    keyword_map = {
+        item["keyword"]: item
+        for item in daily_keywords
+    }
+
+    assert keyword_map["AI"]["count"] == 5
+    assert keyword_map["AI"]["previous_count"] == 2
+    assert keyword_map["AI"]["change"] == 3
+
+    assert keyword_map["NAND"]["count"] == 0
+    assert keyword_map["NAND"]["previous_count"] == 3
+    assert keyword_map["NAND"]["change"] == -3
+
+    assert keyword_map["DRAM"]["count"] == 0
+    assert keyword_map["DRAM"]["previous_count"] == 0
+    assert keyword_map["DRAM"]["change"] == 0
+
+    assert keyword_map["가전"]["count"] == 0
+    assert keyword_map["갤럭시"]["count"] == 0
+
+
+def test_get_company_keywords_returns_candidates_when_current_data_is_empty():
+    """현재 기간에 집계 데이터가 없어도 후보 키워드를 반환한다."""
+
+    candidate_keywords = ["NAND", "AI", "DRAM"]
+
+    with (
+        patch(
+            "app.service.keyword_service.COMPANY_KEYWORDS",
+            {1: candidate_keywords},
+        ),
+        patch(
+            "app.service.keyword_service.KeywordRepository.get_keyword_aggregates",
+            return_value=[],
+        ),
+    ):
+        result = get_company_keywords(
+            db=SimpleNamespace(),
+            company_id=1,
+            target_date=date(2026, 12, 23),
+        )
+
+    daily_keywords = result["daily"]["keywords"]
+
+    assert len(daily_keywords) == 3
+
+    assert all(item["count"] == 0 for item in daily_keywords)
+    assert all(item["previous_count"] == 0 for item in daily_keywords)
+    assert all(item["change"] == 0 for item in daily_keywords)
 
 
 @pytest.mark.asyncio
 async def test_extract_keywords_service_success(mock_request, keyword_request):
     """키워드 추출 결과를 정상적으로 반환한다."""
+
     with patch(
         "app.service.keyword_service.call_llm",
         new_callable=AsyncMock,
@@ -26,6 +121,7 @@ async def test_extract_keywords_service_success(mock_request, keyword_request):
 @pytest.mark.asyncio
 async def test_extract_keywords_service_retries_on_failure(mock_request, keyword_request, monkeypatch):
     """키워드 추출 실패 시 재시도한다."""
+
     monkeypatch.setattr(settings, "MAX_RETRY", 3)
 
     with (
@@ -52,6 +148,7 @@ async def test_extract_keywords_service_retries_on_failure(mock_request, keyword
 @pytest.mark.asyncio
 async def test_extract_keywords_service_returns_none_after_retries(mock_request, keyword_request, monkeypatch):
     """최대 재시도 횟수를 초과하면 None을 반환한다."""
+
     monkeypatch.setattr(settings, "MAX_RETRY", 3)
 
     with (
@@ -74,6 +171,7 @@ async def test_extract_keywords_service_returns_none_after_retries(mock_request,
 @pytest.mark.asyncio
 async def test_extract_keywords_service_retries_on_invalid_json(mock_request, keyword_request, monkeypatch):
     """잘못된 JSON 응답이면 재시도한다."""
+
     monkeypatch.setattr(settings, "MAX_RETRY", 3)
 
     with (
@@ -99,6 +197,7 @@ async def test_extract_keywords_service_retries_on_invalid_json(mock_request, ke
 @pytest.mark.asyncio
 async def test_extract_keywords_batch_service_filters_failed_results(mock_request, keyword_request):
     """배치 처리 결과에서 실패한 항목을 제외한다."""
+
     second_request = SimpleNamespace(
         article_id=2,
         title="두 번째 기사",
@@ -122,6 +221,7 @@ async def test_extract_keywords_batch_service_filters_failed_results(mock_reques
 @pytest.mark.asyncio
 async def test_analyze_sentiment_batch_service_limits_concurrency(mock_request, monkeypatch):
     """공용 세마포어로 감성 분석 동시 실행 개수를 제한한다."""
+
     import app.infrastructure.llm.llm_client as llm_client
     import app.service.sentiment_service as service
 

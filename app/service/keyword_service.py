@@ -10,6 +10,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.keywords import COMPANY_KEYWORDS
 from app.infrastructure.llm.llm_client import call_llm, llm_semaphore
 from app.infrastructure.llm.prompts import keyword_prompt
 from app.repository.keyword_repository import KeywordRepository
@@ -18,7 +19,7 @@ from app.schema.keyword import KeywordsRequest, KeywordsResponse
 logger = logging.getLogger(__name__)
 
 def get_company_keywords(db: Session, company_id: int, target_date: date) -> dict:
-    def get_aggregates(period_type: str, keyword_limit: int):
+    def get_aggregates(period_type: str):
         # 현재 기간 계산
         if period_type == "DAILY":
             period_start = target_date
@@ -46,34 +47,45 @@ def get_company_keywords(db: Session, company_id: int, target_date: date) -> dic
             db, company_id, period_type, period_start
         )
 
-        if not current_rows:
-            return {
-                "period_start": None,
-                "previous_period_start": previous_period_start,
-                "keywords": [],
-            }
-
         # 이전 기간 조회
         previous_rows = KeywordRepository.get_keyword_aggregates(
             db, company_id, period_type, previous_period_start
         )
 
+        # 현재 기간 키워드 집계 결과
+        current_counts = {
+            row.keyword: row.count
+            for row in current_rows
+        }
+
+        # 이전 기간 키워드 집계 결과
         previous_counts = {
             row.keyword: row.count
             for row in previous_rows
         }
 
-        # 현재 기간 Top N
-        current_rows = current_rows[:keyword_limit]
+        # 기업별 주요 키워드 후보 전체 조회
+        candidate_keywords = COMPANY_KEYWORDS.get(company_id, [])
+
+        # 영어 알파벳순 → 한글 가나다순 → 기타
+        def sort_key(keyword: str):
+            if keyword[0].isascii() and keyword[0].isalpha():
+                return (0, keyword.lower())
+            elif "가" <= keyword[0] <= "힣":
+                return (1, keyword)
+            else:
+                return (2, keyword.lower())
+
+        candidate_keywords = sorted(candidate_keywords, key=sort_key)
 
         keywords = []
 
-        for row in current_rows:
-            current_count = row.count
-            previous_count = previous_counts.get(row.keyword, 0)
+        for keyword in candidate_keywords:
+            current_count = current_counts.get(keyword, 0)
+            previous_count = previous_counts.get(keyword, 0)
 
             keywords.append({
-                "keyword": row.keyword,
+                "keyword": keyword,
                 "count": current_count,
                 "previous_count": previous_count,
                 "change": current_count - previous_count,
@@ -86,9 +98,9 @@ def get_company_keywords(db: Session, company_id: int, target_date: date) -> dic
         }
 
     return {
-        "daily": get_aggregates("DAILY", 5),
-        "weekly": get_aggregates("WEEKLY", 5),
-        "monthly": get_aggregates("MONTHLY", 5),
+        "daily": get_aggregates("DAILY"),
+        "weekly": get_aggregates("WEEKLY"),
+        "monthly": get_aggregates("MONTHLY"),
     }
 
 async def extract_keywords_batch_service(reqs: list[KeywordsRequest], request: Request) -> list[KeywordsResponse]:
