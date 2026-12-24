@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import select, case, func
 from sqlalchemy.orm import Session
 
 from app.infrastructure.models.news_keyword_aggregate import NewsKeywordAggregate
@@ -21,7 +21,12 @@ class KeywordRepository:
                 NewsKeywordAggregate.period_start == period_start,
             )
             .order_by(
-                NewsKeywordAggregate.count.desc()
+                case(
+                    (NewsKeywordAggregate.keyword.op("~")(r"^[A-Za-z]"), 0),
+                    (NewsKeywordAggregate.keyword.op("~")(r"^[가-힣]"), 1),
+                    else_=2,
+                ),
+                func.lower(NewsKeywordAggregate.keyword).asc(),
             )
         )
 
